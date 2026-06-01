@@ -3,24 +3,24 @@
 Extract text from a document file for book-to-skill processing.
 
 PDF extraction tries methods in order:
-  1. pdftotext (poppler-utils) — best quality
-  2. PyPDF2 — common Python library
-  3. pdfminer.six — thorough fallback
+  1. pdftotext (poppler-utils) - best quality
+  2. PyPDF2 - common Python library
+  3. pdfminer.six - thorough fallback
 
 EPUB extraction tries methods in order:
-  1. ebooklib + BeautifulSoup4 — best quality
-  2. zipfile + html.parser — stdlib fallback (no extra deps)
+  1. ebooklib + BeautifulSoup4 - best quality
+  2. zipfile + html.parser - stdlib fallback (no extra deps)
 
 Other supported formats:
-  - Plain text / Markdown / reStructuredText / AsciiDoc — direct read
-  - HTML — BeautifulSoup4 if available, then stdlib html.parser
-  - DOCX — python-docx if available, then stdlib ZIP/XML fallback
-  - RTF — striprtf if available, then regex fallback
-  - MOBI/AZW/AZW3 — Calibre ebook-convert if available
+  - Plain text / Markdown / reStructuredText / AsciiDoc - direct read
+  - HTML - BeautifulSoup4 if available, then stdlib html.parser
+  - DOCX - python-docx if available, then stdlib ZIP/XML fallback
+  - RTF - striprtf if available, then regex fallback
+  - MOBI/AZW/AZW3 - Calibre ebook-convert if available
 
 Outputs:
-  <tempdir>/book_skill_work/full_text.txt  — full extracted text
-  <tempdir>/book_skill_work/metadata.json  — stats and metadata
+  <tempdir>/book_skill_work/full_text.txt  - full extracted text
+  <tempdir>/book_skill_work/metadata.json  - stats and metadata
 
 Set BOOK_SKILL_WORKDIR to override the output directory.
 """
@@ -37,6 +37,27 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
+
+
+def add_local_vendor_paths() -> None:
+    """Prefer skill-local dependencies over global Python packages."""
+    candidates: list[Path] = []
+    env_vendor = os.environ.get("BOOK_SKILL_VENDOR_DIR")
+    if env_vendor:
+        candidates.append(Path(env_vendor))
+    candidates.extend(
+        [
+            Path(__file__).resolve().parents[1] / ".vendor",
+            Path(__file__).resolve().parent / ".vendor",
+        ]
+    )
+
+    for candidate in reversed(candidates):
+        if candidate.exists():
+            sys.path.insert(0, str(candidate))
+
+
+add_local_vendor_paths()
 
 OUTPUT_DIR = Path(
     os.environ.get(
@@ -674,7 +695,7 @@ def main():
     elif ext == ".pdf":
         print(f"Extracting PDF: {input_path}")
         if extraction_mode == "technical":
-            print("Mode: technical — using Docling (layout-aware)...", end=" ", flush=True)
+            print("Mode: technical - using Docling (layout-aware)...", end=" ", flush=True)
             text = extract_with_docling(input_path)
             if text:
                 method = "docling"
@@ -684,7 +705,7 @@ def main():
                 extraction_mode = "text"
 
         if extraction_mode == "text":
-            print("Mode: text — using pdftotext...")
+            print("Mode: text - using pdftotext...")
             print("Trying pdftotext...", end=" ", flush=True)
             text = extract_with_pdftotext(input_path)
 
@@ -779,6 +800,8 @@ def main():
         "format": document_format,
         "extraction_method": method,
         "extraction_mode": extraction_mode,
+        "workdir": str(OUTPUT_DIR),
+        "codex_recommended_skill_root": str(Path.home() / ".codex" / "skills"),
         "file_size_mb": round(file_size_mb, 2),
         pages_label: pages,
         "chars": len(text),
@@ -807,7 +830,7 @@ def main():
     print(f"   ToC     : {'yes' if structure['has_toc'] else 'not detected'}")
     if not structure["has_toc"]:
         print(
-            "   WARN    : No table of contents detected — chapter mapping in Step 3 "
+            "   WARN    : No table of contents detected - chapter mapping in Step 3 "
             "will rely on heading scan only, which may miss or duplicate sections."
         )
     print(f"\n   Text -> {OUTPUT_TEXT}")
