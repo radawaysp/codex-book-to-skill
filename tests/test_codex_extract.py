@@ -94,6 +94,118 @@ class CodexExtractTests(unittest.TestCase):
             self.assertTrue((workdir / "metadata.json").exists())
             self.assertTrue((workdir / "full_text.txt").exists())
 
+    def test_profile_skill_files_exist(self):
+        codex_skill = ROOT / "profiles" / "codex" / "SKILL.md"
+        claude_amp_skill = ROOT / "profiles" / "claude-amp" / "SKILL.md"
+
+        self.assertTrue(codex_skill.exists(), "profiles/codex/SKILL.md missing")
+        self.assertTrue(claude_amp_skill.exists(), "profiles/claude-amp/SKILL.md missing")
+        self.assertEqual(
+            (ROOT / "SKILL.md").read_text(encoding="utf-8"),
+            codex_skill.read_text(encoding="utf-8"),
+            "root SKILL.md should match the Codex profile",
+        )
+
+    def test_install_skill_script_installs_codex_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "book-to-skill"
+            result = subprocess.run(
+                [
+                    "pwsh",
+                    "-NoLogo",
+                    "-File",
+                    str(ROOT / "scripts" / "install-skill.ps1"),
+                    "-Profile",
+                    "codex",
+                    "-Destination",
+                    str(destination),
+                    "-Backup",
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(
+                result.returncode,
+                0,
+                msg=f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}",
+            )
+            self.assertTrue((destination / "SKILL.md").exists())
+            self.assertTrue((destination / "scripts" / "extract.py").exists())
+            self.assertTrue((destination / "scripts" / "run-extract.ps1").exists())
+
+    def test_validate_skill_script_accepts_repository(self):
+        result = subprocess.run(
+            [
+                "pwsh",
+                "-NoLogo",
+                "-File",
+                str(ROOT / "scripts" / "validate-skill.ps1"),
+                "-Path",
+                str(ROOT),
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(
+            result.returncode,
+            0,
+            msg=f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}",
+        )
+
+    def test_validate_skill_script_accepts_installed_skill(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "book-to-skill"
+            install = subprocess.run(
+                [
+                    "pwsh",
+                    "-NoLogo",
+                    "-File",
+                    str(ROOT / "scripts" / "install-skill.ps1"),
+                    "-Profile",
+                    "codex",
+                    "-Destination",
+                    str(destination),
+                    "-Backup",
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(
+                install.returncode,
+                0,
+                msg=f"stdout:\n{install.stdout}\nstderr:\n{install.stderr}",
+            )
+
+            validate = subprocess.run(
+                [
+                    "pwsh",
+                    "-NoLogo",
+                    "-File",
+                    str(ROOT / "scripts" / "validate-skill.ps1"),
+                    "-Path",
+                    str(destination),
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(
+                validate.returncode,
+                0,
+                msg=f"stdout:\n{validate.stdout}\nstderr:\n{validate.stderr}",
+            )
+
+    def test_github_actions_workflow_exists(self):
+        workflow = ROOT / ".github" / "workflows" / "test.yml"
+        self.assertTrue(workflow.exists(), ".github/workflows/test.yml missing")
+        content = workflow.read_text(encoding="utf-8")
+        self.assertIn("windows-latest", content)
+        self.assertIn("tests.test_codex_extract", content)
+        self.assertIn("validate-skill.ps1", content)
+
 
 if __name__ == "__main__":
     unittest.main()

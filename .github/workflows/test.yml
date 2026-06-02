@@ -1,0 +1,36 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Python tests
+        shell: pwsh
+        run: py -3.12 -m unittest tests.test_codex_extract -v
+
+      - name: Smoke test PowerShell wrapper
+        shell: pwsh
+        run: |
+          pwsh -NoLogo -File .\scripts\run-extract.ps1 `
+            -Path .\fixtures\sample.md `
+            -Mode text `
+            -WorkDir "$env:TEMP\book_skill_work" `
+            -InstallMissing no
+
+      - name: Validate skill repository
+        shell: pwsh
+        run: pwsh -NoLogo -File .\scripts\validate-skill.ps1 -Path .
